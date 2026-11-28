@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The site's shared footer and promo banner: one source each, filled into every page.
-Also the FAQPage structured data of any page with a <div class="faq">, built from its questions.
+Also the FAQPage structured data of any page with a <div class="faq">, built from its questions,
+and the site-wide Organization structured data (ORG below) in every page's <head>.
 
 scripts/site/footer.en.html and footer.es.html hold the footer with links relative to the
 site root. Every page under site/ gets the footer of its language (pages under site/es/ the
@@ -94,11 +95,37 @@ def faq_ld(html: str) -> str:
     return f'\n<script type="application/ld+json" data-faq>\n{body}\n</script>'
 
 
+# The brand as an entity, in every page's <head> as <script type="application/ld+json" data-org>.
+# Edit it here, never in a page. sameAs: only profiles the company owns.
+ORG = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": "https://screenforge.studio/#organization",
+    "name": "ScreenForge",
+    "url": "https://screenforge.studio",
+    "logo": "https://screenforge.studio/icon.png",
+    "sameAs": [
+        "https://x.com/ScreenForgeHQ",
+        "https://www.youtube.com/channel/UC0dLM62U4eXzF0Qj1lUxkCg",
+        "https://www.tiktok.com/@screenforgehq",
+        "https://github.com/smartloop-labs",
+    ],
+}
+ORG_LD = re.compile(r'\n?<script type="application/ld\+json" data-org>.*?</script>', re.S)
+
+
+def org_ld() -> str:
+    body = json.dumps(ORG, ensure_ascii=False, indent=1).replace("</", "<\\/")
+    return f'\n<script type="application/ld+json" data-org>\n{body}\n</script>'
+
+
 def apply(page: Path, html: str) -> str:
     html = with_banner(page, html)
     if FOOTER.search(html):
         f = footer(page)
         html = FOOTER.sub(lambda _: f, html, count=1)
+    html = ORG_LD.sub("", html, count=1)
+    html = html.replace("\n</head>", org_ld() + "\n</head>", 1)
     ld = faq_ld(html)
     html = FAQ_LD.sub("", html, count=1)
     if ld:
@@ -118,9 +145,9 @@ def main():
                 page.write_text(new, encoding="utf-8")
     if check:
         for p in changed:
-            print(f"footer, banner or FAQ data differs: {p}")
+            print(f"footer, banner, FAQ or Organization data differs: {p}")
         sys.exit(1 if changed else 0)
-    print(f"footer, banner and FAQ data updated on {len(changed)} page(s)")
+    print(f"footer, banner, FAQ and Organization data updated on {len(changed)} page(s)")
 
 
 if __name__ == "__main__":
